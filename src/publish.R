@@ -54,7 +54,7 @@ if (!is.null(sysConfig$shinyApp2)) {
 ## EApub package json files (eapub.manifest.json, metadata.json, payload.json) ------------
 suppressMessages(source(paste0(args[1],"eapubJson.R")))
 tryCatch({
-    strJson <- createEApubJson(config,sysConfig,dirname(normalizePath(args[2])))
+    strJson <- createEApubJson(config,sysConfig,dirname(normalizePath(args[2])),strConfig=normalizePath(args[2]))
     cat("\nEApub json files:", strJson, sep="\n", file=log_file, append=T)
   },error=function(e) message("Warning: failed to create the EApub json files: ",conditionMessage(e)))
 

@@ -4,7 +4,8 @@
 ## outDir: where the json files are written (default: the EA result folder)
 eapubJsonVersion <- list(pipeline="RNASequest",pipelineVersion="1.0.0",schemaVersion="1.0.0")
 
-createEApubJson <- function(config,sysConfig=NULL,strEA,outDir=strEA){
+## strConfig: the config file of the run (default: config.yml in the EA result folder)
+createEApubJson <- function(config,sysConfig=NULL,strEA,outDir=strEA,strConfig=file.path(strEA,"config.yml")){
     message("creating EApub json files ...")
     strEA <- normalizePath(strEA)
     prj <- config[["prj_name"]]
@@ -19,28 +20,48 @@ createEApubJson <- function(config,sysConfig=NULL,strEA,outDir=strEA){
     authorEmail <- eapubFirst(aInfo$info[["FASTR_USER_EMAIL"]],config[["author_email"]])
     s3url <- eapubS3url(aInfo$s3,eaId)
     ## manifest -------
+    ## each entry: path in the package, description, local file, HPC path
+    fList <- list()
+    ## input files of the run (data/ folder)
+    inputs <- c(prj_counts="Gene count matrix.",
+                prj_effLength="Effective gene length matrix.",
+                prj_TPM="Gene TPM matrix.",
+                prj_seqQC="Sequencing QC metrics.",
+                sample_meta="Sample metadata.",
+                sample_factor="Sample metadata factor definitions.",
+                gene_annotation="Gene annotation table.",
+                comparison_file="Comparison definitions.")
+    for(one in names(inputs)){
+        strF <- config[[one]]
+        if(is.null(strF) || length(strF)==0 || is.na(strF[1]) || nchar(strF[1])==0) next
+        fList[[length(fList)+1]] <- eapubInputEntry(strF[1],inputs[one],hpcRoot,strEA)
+    }
+    ## the config of the run
+    fList[[length(fList)+1]] <- c(paste0(prj,".config.yml"),"RNASequest configuration of the run, as uploaded.",
+                                  strConfig,file.path(hpcRoot,basename(strConfig)))
+    ## EArun outputs
     eaLog <- list.files(strEA,"^EArun\\.[0-9]+\\.log$")
     if(length(eaLog)>1) eaLog <- eaLog[order(file.mtime(file.path(strEA,eaLog)),decreasing=T)][1]
     if(length(eaLog)==0) eaLog <- "EArun.log"
-    fList <- list(
+    eaOut <- list(
         c(paste0(prj,".RData"),"QuickOmics data object (expression, DEG results and sample metadata)."),
         c(paste0(prj,"_network.RData"),"Gene co-expression network for QuickOmics."),
         c(paste0(prj,"_estCount.rds"),"Estimated gene count matrix."),
         c(paste0(prj,".csv"),"QuickOmics project information."),
         c("session.EArun","R session information of the EArun step."),
         c(eaLog,"Log of the EArun step."))
+    for(one in eaOut) fList[[length(fList)+1]] <- c(one,file.path(strEA,one[1]),file.path(hpcRoot,one[1]))
     files <- list()
     for(one in fList){
-        strF <- file.path(strEA,one[1])
-        if(!file.exists(strF)){
-            message("\tWarning: ",one[1]," is missing and not added to the manifest")
+        if(!file.exists(one[3])){
+            message("\tWarning: ",one[1]," (",one[3],") is missing and not added to the manifest")
             next
         }
         files[[length(files)+1]] <- list(path=one[1],
-                                         size=file.size(strF),
-                                         description=one[2],
-                                         md5=unname(tools::md5sum(strF)),
-                                         hpcPath=file.path(hpcRoot,one[1]))
+                                         size=file.size(one[3]),
+                                         description=unname(one[2]),
+                                         md5=unname(tools::md5sum(one[3])),
+                                         hpcPath=one[4])
     }
     manifest <- c(eapubJsonVersion[c("pipeline","pipelineVersion")],list(files=files))
     ## metadata -------
@@ -81,6 +102,19 @@ createEApubJson <- function(config,sysConfig=NULL,strEA,outDir=strEA){
     eapubWriteJson(payload,strOut[3])
     message("\tEApub json files are created in ",outDir)
     return(invisible(strOut))
+}
+eapubInputEntry <- function(strF,desc,hpcRoot,strEA){
+    # an input file under the EA result folder keeps its relative path (e.g. data/count.tsv);
+    # the configured (HPC) path is mapped to the local EA result folder when it is not accessible here
+    hpcRoot <- sub("/+$","",hpcRoot)
+    if(startsWith(strF,paste0(hpcRoot,"/"))){
+        path <- substring(strF,nchar(hpcRoot)+2)
+        strLocal <- ifelse(file.exists(strF),strF,file.path(strEA,path))
+    }else{
+        path <- file.path("data",basename(strF))
+        strLocal <- strF
+    }
+    return(c(path,desc,strLocal,strF))
 }
 eapubFirst <- function(...){
     # the first non-empty value
