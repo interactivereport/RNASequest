@@ -69,6 +69,9 @@ initInternal <- function(strInput,sysConfig){
         pInfo[["prjID"]] <- pInfo[["prjTitle"]] <- getAnalysisInfo(analysisP,sysConfig$DNAnexus$prjID) #analysisP[[sysConfig$DNAnexus$prjID]]
         pInfo[["uName"]] <- getAnalysisInfo(analysisP,sysConfig$DNAnexus$uName) #analysisP[[sysConfig$DNAnexus$uName]]
         pInfo[["species"]] <- getAnalysisInfo(analysisP,sysConfig$DNAnexus$species) #analysisP[[sysConfig$DNAnexus$species]]
+        pInfo[["omicsId"]] <- sub("\\..*$","",sub("^analysis-","",basename(strConfig)))
+        pInfo[["fastrAnalysisName"]] <- analysisP[["FASTR_ANALYSIS_NAME"]]
+        pInfo[["fastrNgsProjectId"]] <- analysisP[["FASTR_NGS_PROJECT_ID"]]
         pInfo[["gAnnotion"]] <- extractAnnotation(getAnalysisInfo(analysisP,sysConfig$DNAnexus$species), #analysisP[[sysConfig$DNAnexus$species]],
         										  getAnalysisInfo(analysisP,sysConfig$DNAnexus$ref),#analysisP[[sysConfig$DNAnexus$ref]],
                                                   sysConfig$genome_path)
@@ -452,6 +455,16 @@ createInit <- function(strInput,configTmp,pInfo,sysConfig=NULL){
     }else{
         stop("Unknown data input")
     }
+    ## data source information
+    configTmp <- gsub("initDataFolder",strInput,configTmp,fixed=T)
+    configTmp <- fillOrDropEntry(configTmp,"OmicsId","initOmicsId",pInfo[["omicsId"]],
+                                 "no 'analysis-<OmicsId>' file found in the input folder")
+    configTmp <- fillOrDropEntry(configTmp,"FASTR_ANALYSIS_NAME","initFastrAnalysisName",pInfo[["fastrAnalysisName"]],
+                                 ifelse(is.null(pInfo[["omicsId"]]),"no 'analysis-<OmicsId>' file found in the input folder",
+                                        "FASTR_ANALYSIS_NAME is missing in the analysis file"))
+    configTmp <- fillOrDropEntry(configTmp,"FASTR_NGS_PROJECT_ID","initFastrNgsProjectId",pInfo[["fastrNgsProjectId"]],
+                                 ifelse(is.null(pInfo[["omicsId"]]),"no 'analysis-<OmicsId>' file found in the input folder",
+                                        "FASTR_NGS_PROJECT_ID is missing in the analysis file"))
     ## cellmap availability
     if(!is.null(cm_profiles <- cellmap_avaid_profiles(sysConfig))){
         configTmp <- c(configTmp,"# ====== This section for CellMap is available to estimate cell type proportions =========")
@@ -461,6 +474,20 @@ createInit <- function(strInput,configTmp,pInfo,sysConfig=NULL){
     }
     cat(paste(configTmp,collapse="\n"),"\n",sep="",file=paste0(strOut,"/config.yml"))
     return(list(strOut=strOut,strComp=strComp))
+}
+fillOrDropEntry <- function(configTmp,key,placeholder,value,reason){
+    # fill the config entry, or drop it (and its comment line) with a warning if the value is missing
+    v <- yamlStr(value)
+    if(nchar(v)==0){
+        message("\tWarning: ",key," is not added to config.yml: ",reason)
+        return(configTmp[!grepl(paste0("^(# )?",key,":"),configTmp)])
+    }
+    return(gsub(placeholder,v,configTmp,fixed=T))
+}
+yamlStr <- function(x){
+    # quote as a YAML string (keeps IDs such as 0123 intact); empty if missing
+    if(is.null(x) || length(x)==0 || is.na(x[1]) || nchar(x[1])==0) return("")
+    return(paste0('"',gsub('"','\\\\"',as.character(x[1])),'"'))
 }
 finishInit <- function(strMsg){
     message("==========================================")

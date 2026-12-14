@@ -17,8 +17,16 @@
 #               at least (min_count).
 # count_prior: the small numeric added before log transform
 # output: the result folder
+# data_folder: the input data folder used by EAinit
+# OmicsId: the unique ID from the analysis file name (analysis-<OmicsId>)
+# FASTR_ANALYSIS_NAME: from the analysis file
+# FASTR_NGS_PROJECT_ID: from the analysis file
 prj_name: initPrjName
 prj_title: initPrjTitle
+data_folder: initDataFolder
+OmicsId: initOmicsId
+FASTR_ANALYSIS_NAME: initFastrAnalysisName
+FASTR_NGS_PROJECT_ID: initFastrNgsProjectId
 prj_counts: initCounts
 prj_effLength: initEffLength
 prj_seqQC: initSeqQC
