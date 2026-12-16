@@ -20,7 +20,7 @@ createEApubJson <- function(config,sysConfig=NULL,strEA,outDir=strEA,strConfig=f
     authorEmail <- eapubFirst(aInfo$info[["FASTR_USER_EMAIL"]],config[["author_email"]])
     s3url <- eapubS3url(aInfo$s3,eaId)
     ## manifest -------
-    ## each entry: path in the package, description, local file, HPC path
+    ## each entry: path in the package (only the file name is recorded), description, local file, HPC path
     fList <- list()
     ## input files of the run (data/ folder)
     inputs <- c(prj_counts="Gene count matrix.",
@@ -57,7 +57,7 @@ createEApubJson <- function(config,sysConfig=NULL,strEA,outDir=strEA,strConfig=f
             message("\tWarning: ",one[1]," (",one[3],") is missing and not added to the manifest")
             next
         }
-        files[[length(files)+1]] <- list(path=one[1],
+        files[[length(files)+1]] <- list(name=basename(one[1]),
                                          size=file.size(one[3]),
                                          description=unname(one[2]),
                                          md5=unname(tools::md5sum(one[3])),
